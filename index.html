@@ -1,0 +1,444 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversor de Imagem para PDF</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .drag-over {
+            border-color: #3b82f6 !important;
+            background-color: #eff6ff !important;
+        }
+        
+        .file-input {
+            opacity: 0;
+            position: absolute;
+            z-index: -1;
+        }
+        
+        .preview-image {
+            max-width: 200px;
+            max-height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .loading {
+            display: none;
+        }
+        
+        .loading.active {
+            display: inline-block;
+        }
+        
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .feature-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg">
+    <!-- Header -->
+    <header class="py-6 px-4">
+        <div class="max-w-6xl mx-auto">
+            <div class="glassmorphism rounded-xl p-6 text-center">
+                <h1 class="text-4xl font-bold text-white mb-2">
+                    <i class="fas fa-file-pdf text-red-400 mr-3"></i>
+                    Conversor de Imagem para PDF
+                </h1>
+                <p class="text-white/80 text-lg">Transforme suas imagens em PDF de forma rápida e gratuita</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-4 pb-12">
+        <div class="max-w-4xl mx-auto">
+            <!-- Upload Area -->
+            <div class="glassmorphism rounded-xl p-8 mb-8">
+                <div id="dropZone" class="border-2 border-dashed border-white/30 rounded-xl p-12 text-center hover:border-blue-400 transition-all duration-300 cursor-pointer">
+                    <input type="file" id="fileInput" class="file-input" multiple accept="image/*">
+                    <div id="uploadContent">
+                        <i class="fas fa-cloud-upload-alt text-6xl text-white/60 mb-4"></i>
+                        <h3 class="text-2xl font-semibold text-white mb-2">Solte suas imagens aqui</h3>
+                        <p class="text-white/70 mb-4">ou clique para selecionar arquivos</p>
+                        <p class="text-white/50 text-sm">Suporta: JPG, PNG, GIF, WEBP</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Images Preview -->
+            <div id="previewContainer" class="glassmorphism rounded-xl p-6 mb-8" style="display: none;">
+                <h3 class="text-xl font-semibold text-white mb-4">
+                    <i class="fas fa-images mr-2"></i>
+                    Imagens Selecionadas
+                </h3>
+                <div id="imagePreview" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6"></div>
+                
+                <!-- Options -->
+                <div class="border-t border-white/20 pt-6">
+                    <h4 class="text-lg font-medium text-white mb-4">Opções de Conversão</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div>
+                            <label class="block text-white/80 text-sm font-medium mb-2">Orientação</label>
+                            <select id="orientation" class="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:ring-2 focus:ring-blue-400 focus:border-transparent">
+                                <option value="portrait">Retrato</option>
+                                <option value="landscape">Paisagem</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-white/80 text-sm font-medium mb-2">Tamanho do Papel</label>
+                            <select id="pageSize" class="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:ring-2 focus:ring-blue-400 focus:border-transparent">
+                                <option value="a4">A4</option>
+                                <option value="letter">Carta</option>
+                                <option value="legal">Legal</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-white/80 text-sm font-medium mb-2">Qualidade</label>
+                            <select id="quality" class="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:ring-2 focus:ring-blue-400 focus:border-transparent">
+                                <option value="0.8">Alta</option>
+                                <option value="0.6">Média</option>
+                                <option value="0.4">Baixa</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-col sm:flex-row gap-4">
+                        <button id="convertBtn" class="btn-primary text-white px-8 py-3 rounded-lg font-semibold flex items-center justify-center flex-1">
+                            <i class="fas fa-magic mr-2"></i>
+                            <span id="convertText">Converter para PDF</span>
+                            <div class="loading ml-2">
+                                <i class="fas fa-spinner fa-spin"></i>
+                            </div>
+                        </button>
+                        <button id="clearBtn" class="bg-red-500 hover:bg-red-600 text-white px-6 py-3 rounded-lg font-semibold transition-colors">
+                            <i class="fas fa-trash mr-2"></i>
+                            Limpar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Features -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="feature-card glassmorphism rounded-xl p-6 text-center">
+                    <i class="fas fa-lightning-bolt text-4xl text-yellow-400 mb-4"></i>
+                    <h3 class="text-xl font-semibold text-white mb-2">Rápido</h3>
+                    <p class="text-white/70">Conversão instantânea sem necessidade de upload para servidores</p>
+                </div>
+                <div class="feature-card glassmorphism rounded-xl p-6 text-center">
+                    <i class="fas fa-shield-alt text-4xl text-green-400 mb-4"></i>
+                    <h3 class="text-xl font-semibold text-white mb-2">Seguro</h3>
+                    <p class="text-white/70">Suas imagens permanecem no seu dispositivo, 100% privado</p>
+                </div>
+                <div class="feature-card glassmorphism rounded-xl p-6 text-center">
+                    <i class="fas fa-gift text-4xl text-purple-400 mb-4"></i>
+                    <h3 class="text-xl font-semibold text-white mb-2">Gratuito</h3>
+                    <p class="text-white/70">Uso ilimitado sem custos ou registro necessário</p>
+                </div>
+            </div>
+
+            <!-- Instructions -->
+            <div class="glassmorphism rounded-xl p-6">
+                <h3 class="text-xl font-semibold text-white mb-4">
+                    <i class="fas fa-question-circle mr-2"></i>
+                    Como usar
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="text-center">
+                        <div class="bg-blue-500 w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-3 text-white font-bold">1</div>
+                        <p class="text-white/80 text-sm">Selecione ou arraste suas imagens</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="bg-blue-500 w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-3 text-white font-bold">2</div>
+                        <p class="text-white/80 text-sm">Configure as opções desejadas</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="bg-blue-500 w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-3 text-white font-bold">3</div>
+                        <p class="text-white/80 text-sm">Clique em converter para PDF</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="bg-blue-500 w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-3 text-white font-bold">4</div>
+                        <p class="text-white/80 text-sm">Download automático do PDF</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-6 px-4 text-center">
+        <div class="glassmorphism rounded-xl p-4 max-w-2xl mx-auto">
+            <p class="text-white/70">Desenvolvido com tecnologia moderna para uma experiência superior</p>
+        </div>
+    </footer>
+
+    <script>
+        class ImageToPDFConverter {
+            constructor() {
+                this.selectedFiles = [];
+                this.initializeElements();
+                this.bindEvents();
+            }
+
+            initializeElements() {
+                this.dropZone = document.getElementById('dropZone');
+                this.fileInput = document.getElementById('fileInput');
+                this.previewContainer = document.getElementById('previewContainer');
+                this.imagePreview = document.getElementById('imagePreview');
+                this.convertBtn = document.getElementById('convertBtn');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.loading = document.querySelector('.loading');
+                this.convertText = document.getElementById('convertText');
+            }
+
+            bindEvents() {
+                // Drag and drop events
+                this.dropZone.addEventListener('dragover', this.handleDragOver.bind(this));
+                this.dropZone.addEventListener('dragleave', this.handleDragLeave.bind(this));
+                this.dropZone.addEventListener('drop', this.handleDrop.bind(this));
+                this.dropZone.addEventListener('click', () => this.fileInput.click());
+
+                // File input change
+                this.fileInput.addEventListener('change', this.handleFileSelect.bind(this));
+
+                // Button events
+                this.convertBtn.addEventListener('click', this.convertToPDF.bind(this));
+                this.clearBtn.addEventListener('click', this.clearImages.bind(this));
+            }
+
+            handleDragOver(e) {
+                e.preventDefault();
+                this.dropZone.classList.add('drag-over');
+            }
+
+            handleDragLeave(e) {
+                e.preventDefault();
+                this.dropZone.classList.remove('drag-over');
+            }
+
+            handleDrop(e) {
+                e.preventDefault();
+                this.dropZone.classList.remove('drag-over');
+                const files = Array.from(e.dataTransfer.files).filter(file => file.type.startsWith('image/'));
+                this.processFiles(files);
+            }
+
+            handleFileSelect(e) {
+                const files = Array.from(e.target.files);
+                this.processFiles(files);
+            }
+
+            processFiles(files) {
+                if (files.length === 0) return;
+
+                this.selectedFiles = [...this.selectedFiles, ...files];
+                this.displayPreviews();
+                this.previewContainer.style.display = 'block';
+            }
+
+            displayPreviews() {
+                this.imagePreview.innerHTML = '';
+                
+                this.selectedFiles.forEach((file, index) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const previewItem = document.createElement('div');
+                        previewItem.className = 'relative group';
+                        previewItem.innerHTML = `
+                            <img src="${e.target.result}" alt="Preview da imagem ${index + 1}" class="preview-image w-full h-32 object-cover">
+                            <button class="absolute top-2 right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity" 
+                                    onclick="converter.removeImage(${index})">
+                                <i class="fas fa-times text-xs"></i>
+                            </button>
+                            <p class="text-white/80 text-xs mt-2 truncate">${file.name}</p>
+                        `;
+                        this.imagePreview.appendChild(previewItem);
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            removeImage(index) {
+                this.selectedFiles.splice(index, 1);
+                if (this.selectedFiles.length === 0) {
+                    this.previewContainer.style.display = 'none';
+                } else {
+                    this.displayPreviews();
+                }
+            }
+
+            clearImages() {
+                this.selectedFiles = [];
+                this.previewContainer.style.display = 'none';
+                this.fileInput.value = '';
+            }
+
+            async convertToPDF() {
+                if (this.selectedFiles.length === 0) {
+                    alert('Por favor, selecione pelo menos uma imagem.');
+                    return;
+                }
+
+                this.setLoading(true);
+
+                try {
+                    const { jsPDF } = window.jspdf;
+                    const orientation = document.getElementById('orientation').value;
+                    const pageSize = document.getElementById('pageSize').value.toUpperCase();
+                    const quality = parseFloat(document.getElementById('quality').value);
+
+                    const pdf = new jsPDF({
+                        orientation: orientation,
+                        unit: 'mm',
+                        format: pageSize
+                    });
+
+                    const pageWidth = pdf.internal.pageSize.getWidth();
+                    const pageHeight = pdf.internal.pageSize.getHeight();
+                    const margin = 10;
+
+                    for (let i = 0; i < this.selectedFiles.length; i++) {
+                        if (i > 0) {
+                            pdf.addPage();
+                        }
+
+                        const file = this.selectedFiles[i];
+                        const imageData = await this.fileToDataURL(file);
+                        
+                        // Create a temporary image to get dimensions
+                        const img = new Image();
+                        await new Promise((resolve) => {
+                            img.onload = resolve;
+                            img.src = imageData;
+                        });
+
+                        // Calculate scaling to fit page with margins
+                        const availableWidth = pageWidth - (margin * 2);
+                        const availableHeight = pageHeight - (margin * 2);
+                        
+                        const imgAspectRatio = img.width / img.height;
+                        const pageAspectRatio = availableWidth / availableHeight;
+
+                        let finalWidth, finalHeight;
+                        
+                        if (imgAspectRatio > pageAspectRatio) {
+                            // Image is wider than page ratio
+                            finalWidth = availableWidth;
+                            finalHeight = availableWidth / imgAspectRatio;
+                        } else {
+                            // Image is taller than page ratio
+                            finalHeight = availableHeight;
+                            finalWidth = availableHeight * imgAspectRatio;
+                        }
+
+                        // Center the image
+                        const x = (pageWidth - finalWidth) / 2;
+                        const y = (pageHeight - finalHeight) / 2;
+
+                        pdf.addImage(imageData, 'JPEG', x, y, finalWidth, finalHeight, '', 'FAST');
+                    }
+
+                    // Generate filename with timestamp
+                    const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+                    const filename = `imagens-para-pdf-${timestamp}.pdf`;
+
+                    pdf.save(filename);
+
+                    // Show success message
+                    this.showSuccessMessage();
+
+                } catch (error) {
+                    console.error('Erro na conversão:', error);
+                    alert('Erro ao converter imagens para PDF. Tente novamente.');
+                } finally {
+                    this.setLoading(false);
+                }
+            }
+
+            fileToDataURL(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => resolve(e.target.result);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            setLoading(isLoading) {
+                if (isLoading) {
+                    this.loading.classList.add('active');
+                    this.convertText.textContent = 'Convertendo...';
+                    this.convertBtn.disabled = true;
+                } else {
+                    this.loading.classList.remove('active');
+                    this.convertText.textContent = 'Converter para PDF';
+                    this.convertBtn.disabled = false;
+                }
+            }
+
+            showSuccessMessage() {
+                const originalText = this.convertText.textContent;
+                this.convertText.textContent = 'PDF Criado com Sucesso!';
+                this.convertBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
+                
+                setTimeout(() => {
+                    this.convertText.textContent = originalText;
+                    this.convertBtn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                }, 3000);
+            }
+        }
+
+        // Initialize the converter
+        const converter = new ImageToPDFConverter();
+
+        // Add some animations on load
+        window.addEventListener('load', () => {
+            const cards = document.querySelectorAll('.glassmorphism');
+            cards.forEach((card, index) => {
+                setTimeout(() => {
+                    card.style.opacity = '0';
+                    card.style.transform = 'translateY(20px)';
+                    card.style.transition = 'all 0.6s ease';
+                    
+                    setTimeout(() => {
+                        card.style.opacity = '1';
+                        card.style.transform = 'translateY(0)';
+                    }, 100);
+                }, index * 200);
+            });
+        });
+    </script>
+</body>
+</html>
+
